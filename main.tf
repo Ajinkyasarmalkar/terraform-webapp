@@ -187,3 +187,103 @@ resource "aws_lb_listener" "http_listener" {
     target_group_arn = aws_lb_target_group.web_tg.arn
   }
 }
+resource "aws_subnet" "private_app_subnet_1" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.0.11.0/24"
+  availability_zone       = "ap-south-1a"
+  map_public_ip_on_launch = false
+
+  tags = {
+    Name = "private-app-subnet-1"
+  }
+}
+resource "aws_subnet" "private_app_subnet_2" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.0.12.0/24"
+  availability_zone       = "ap-south-1b"
+  map_public_ip_on_launch = false
+
+  tags = {
+    Name = "private-app-subnet-2"
+  }
+}
+resource "aws_subnet" "private_db_subnet_1" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.0.21.0/24"
+  availability_zone       = "ap-south-1a"
+  map_public_ip_on_launch = false
+
+  tags = {
+    Name = "private-db-subnet-1"
+  }
+}
+resource "aws_subnet" "private_db_subnet_2" {
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.0.22.0/24"
+  availability_zone       = "ap-south-1b"
+  map_public_ip_on_launch = false
+
+  tags = {
+    Name = "private-db-subnet-2"
+  }
+}
+resource "aws_db_subnet_group" "mysql_subnet_group" {
+  name = "mysql-subnet-group"
+
+  subnet_ids = [
+    aws_subnet.private_db_subnet_1.id,
+    aws_subnet.private_db_subnet_2.id
+  ]
+
+  tags = {
+    Name = "mysql-subnet-group"
+  }
+}
+resource "aws_security_group" "rds_sg" {
+  name        = "rds-security-group"
+  description = "Allow MySQL access from web servers"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description     = "MySQL from web servers"
+    from_port       = 3306
+    to_port         = 3306
+    protocol        = "tcp"
+    security_groups = [aws_security_group.web_sg.id]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "rds-security-group"
+  }
+}
+resource "aws_db_instance" "mysql_db" {
+  identifier        = "terraform-mysql-db"
+  allocated_storage = 20
+  storage_type      = "gp3"
+
+  engine         = "mysql"
+  engine_version = "8.0"
+
+  instance_class = "db.t4g.micro"
+
+  db_name  = "webappdb"
+  username = "admin"
+  password = "ChangeMe123!"
+
+  publicly_accessible = false
+  skip_final_snapshot = true
+
+  db_subnet_group_name   = aws_db_subnet_group.mysql_subnet_group.name
+  vpc_security_group_ids = [aws_security_group.rds_sg.id]
+
+  tags = {
+    Name = "terraform-mysql-db"
+  }
+}
